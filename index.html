@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinela Antifraude — Laboratório de Teste</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; margin: 0 0 6px; }
+    p.sub { color: var(--muted); margin: 0 0 18px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .checks {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #0f172a;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .check-item input { width: auto; margin: 0; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-preset { background: #334155; color: var(--text); }
+    .result-box {
+      border-left: 5px solid var(--accent);
+      padding-left: 14px;
+    }
+    .score { font-size: 1.6rem; font-weight: 700; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-left: 8px;
+    }
+    .ok { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
+    .warn { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
+    .bad { background: rgba(220, 38, 38, 0.2); color: #f87171; }
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    li { margin-bottom: 4px; font-size: 0.92rem; }
+    .log-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Sentinela Antifraude</h1>
+    <p class="sub">Simulador local para testar sinais de risco, regras de bloqueio e roteiro de investigação.</p>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="valor">Valor do pedido (R$)</label>
+          <input type="number" id="valor" value="1850" min="0" step="50" />
+        </div>
+        <div>
+          <label for="idadeConta">Idade da conta (dias)</label>
+          <input type="number" id="idadeConta" value="2" min="0" />
+        </div>
+        <div>
+          <label for="tentativas">Tentativas nos últimos 10 min</label>
+          <input type="number" id="tentativas" value="4" min="1" />
+        </div>
+        <div>
+          <label for="horario">Horário da tentativa</label>
+          <select id="horario">
+            <option value="comercial">Horário comercial (08h–18h)</option>
+            <option value="noite">Noite / Fim de semana</option>
+            <option value="madrugada" selected>Madrugada (00h–05h)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check-item"><input type="checkbox" id="endDivergente" checked /> Endereço de entrega diferente do cadastro</label>
+        <label class="check-item"><input type="checkbox" id="numSemValidacao" checked /> Número / complemento sem validação</label>
+        <label class="check-item"><input type="checkbox" id="dispositivoNovo" checked /> Dispositivo / IP nunca visto</label>
+        <label class="check-item"><input type="checkbox" id="pressaCheckout" /> Troca rápida de dados no checkout</label>
+        <label class="check-item"><input type="checkbox" id="historicoBom" /> Histórico anterior limpo e pago</label>
+      </div>
+
+      <div class="actions">
+        <button class="btn-primary" onclick="avaliar()">Avaliar tentativa</button>
+        <button class="btn-preset" onclick="carregarCenario('limpo')">Cenário: Cliente normal</button>
+        <button class="btn-preset" onclick="carregarCenario('duvida')">Cenário: Verificação extra</button>
+        <button class="btn-preset" onclick="carregarCenario('fraude')">Cenário: Ataque / Fraude</button>
+      </div>
+    </div>
+
+    <div class="card" id="resultadoCard">
+      <div class="result-box">
+        <div>
+          <span class="score" id="scoreTexto">0 / 100</span>
+          <span class="badge ok" id="decisaoBadge">AGUARDANDO TESTE</span>
+        </div>
+        <p id="resumoDecisao" style="color: var(--muted); margin: 8px 0;"></p>
+        <strong>Sinais detectados:</strong>
+        <ul id="listaSinais"></ul>
+        <strong style="display:block; margin-top:10px;">O que investigar / bloquear:</strong>
+        <ul id="listaInvestigacao"></ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Histórico de simulações desta sessão</strong>
+      <div id="historico" style="margin-top: 10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    function carregarCenario(tipo) {
+      if (tipo === "limpo") {
+        document.getElementById("valor").value = 320;
+        document.getElementById("idadeConta").value = 240;
+        document.getElementById("tentativas").value = 1;
+        document.getElementById("horario").value = "comercial";
+        document.getElementById("endDivergente").checked = false;
+        document.getElementById("numSemValidacao").checked = false;
+        document.getElementById("dispositivoNovo").checked = false;
+        document.getElementById("pressaCheckout").checked = false;
+        document.getElementById("historicoBom").checked = true;
+      } else if (tipo === "duvida") {
+        document.getElementById("valor").value = 1200;
+        document.getElementById("idadeConta").value = 14;
+        document.getElementById("tentativas").value = 2;
+        document.getElementById("horario").value = "noite";
+        document.getElementById("endDivergente").checked = true;
+        document.getElementById("numSemValidacao").checked = false;
+        document.getElementById("dispositivoNovo").checked = true;
+        document.getElementById("pressaCheckout").checked = false;
+        document.getElementById("historicoBom").checked = false;
+      } else {
+        document.getElementById("valor").value = 2900;
+        document.getElementById("idadeConta").value = 1;
+        document.getElementById("tentativas").value = 6;
+        document.getElementById("horario").value = "madrugada";
+        document.getElementById("endDivergente").checked = true;
+        document.getElementById("numSemValidacao").checked = true;
+        document.getElementById("dispositivoNovo").checked = true;
+        document.getElementById("pressaCheckout").checked = true;
+        document.getElementById("historicoBom").checked = false;
+      }
+      avaliar();
+    }
+
+    function avaliar() {
+      const valor = Number(document.getElementById("valor").value) || 0;
+      const idadeConta = Number(document.getElementById("idadeConta").value) || 0;
+      const tentativas = Number(document.getElementById("tentativas").value) || 1;
+      const horario = document.getElementById("horario").value;
+
+      const endDivergente = document.getElementById("endDivergente").checked;
+      const numSemValidacao = document.getElementById("numSemValidacao").checked;
+      const dispositivoNovo = document.getElementById("dispositivoNovo").checked;
+      const pressaCheckout = document.getElementById("pressaCheckout").checked;
+      const historicoBom = document.getElementById("historicoBom").checked;
+
+      let pontos = 0;
+      const sinais = [];
+      const investigacao = [];
+
+      if (valor >= 1500) {
+        pontos += 20;
+        sinais.push("Valor elevado (R$ " + valor.toFixed(2) + ")");
+        investigacao.push("Exigir confirmação adicional antes de liberar envio ou serviço.");
+      } else if (valor >= 700) {
+        pontos += 10;
+        sinais.push("Valor acima da média (R$ " + valor.toFixed(2) + ")");
+      }
+
+      if (idadeConta <= 3) {
+        pontos += 20;
+        sinais.push("Conta muito recente (" + idadeConta + " dia(s))");
+        investigacao.push("Verificar origem do cadastro, e-mail/telefone e padrão de criação.");
+      } else if (idadeConta <= 15) {
+        pontos += 10;
+        sinais.push("Conta nova (" + idadeConta + " dias)");
+      }
+
+      if (tentativas >= 4) {
+        pontos += 20;
+        sinais.push("Rajada de tentativas (" + tentativas + " em 10 min)");
+        investigacao.push("Aplicar limite de frequência (rate limit) e bloquear IP/sessão repetitiva.");
+      } else if (tentativas >= 2) {
+        pontos += 10;
+        sinais.push("Múltiplas tentativas seguidas (" + tentativas + ")");
+      }
+
+      if (horario === "madrugada") {
+        pontos += 15;
+        sinais.push("Tentativa na madrugada");
+      } else if (horario === "noite") {
+        pontos += 7;
+        sinais.push("Tentativa fora do horário comercial");
+      }
+
+      if (endDivergente) {
+        pontos += 15;
+        sinais.push("Endereço de entrega diverge do cadastro");
+        investigacao.push("Cruzar CEP, titularidade e histórico de entregas anteriores.");
+      }
+
+      if (numSemValidacao) {
+        pontos += 15;
+        sinais.push("Número ou complemento sem validação");
+        investigacao.push("Confirmar endereço completo e ponto de referência antes da expedição.");
+      }
+
+      if (dispositivoNovo) {
+        pontos += 10;
+        sinais.push("Dispositivo ou rede não reconhecida");
+        investigacao.push("Solicitar confirmação em canal já cadastrado do cliente.");
+      }
+
+      if (pressaCheckout) {
+        pontos += 10;
+        sinais.push("Alteração rápida de dados durante o fechamento");
+      }
+
+      if (historicoBom) {
+        pontos -= 20;
+        sinais.push("Histórico anterior limpo (atenuante aplicado)");
+      }
+
+      pontos = Math.max(0, Math.min(100, pontos));
+
+      let decisao = "APROVAR";
+      let classeBadge = "ok";
+      let resumo = "Baixo risco: fluxo normal, sem necessidade de bloqueio.";
+
+      if (pontos >= 65) {
+        decisao = "BLOQUEAR E INVESTIGAR";
+        classeBadge = "bad";
+        resumo = "Alto risco: reter operação, bloquear tentativa automática e investigar os sinais.";
+      } else if (pontos >= 35) {
+        decisao = "VERIFICAÇÃO EXTRA";
+        classeBadge = "warn";
+        resumo = "Risco moderado: pedir confirmação antes de concluir.";
+      }
+
+      if (investigacao.length === 0) {
+        investigacao.push("Manter registro padrão de auditoria sem intervenção manual.");
+      }
+
+      document.getElementById("scoreTexto").textContent = pontos + " / 100";
+      const badge = document.getElementById("decisaoBadge");
+      badge.textContent = decisao;
+      badge.className = "badge " + classeBadge;
+      document.getElementById("resumoDecisao").textContent = resumo;
+
+      const ulSinais = document.getElementById("listaSinais");
+      ulSinais.innerHTML = sinais.length
+        ? sinais.map(s => "<li>" + s + "</li>").join("")
+        : "<li>Nenhum sinal de risco marcado.</li>";
+
+      const ulInv = document.getElementById("listaInvestigacao");
+      ulInv.innerHTML = investigacao.map(i => "<li>" + i + "</li>").join("");
+
+      const hist = document.getElementById("historico");
+      const horaAgora = new Date().toLocaleTimeString("pt-BR");
+      const item = document.createElement("div");
+      item.className = "log-item";
+      item.innerHTML = "<strong>[" + horaAgora + "]</strong> Pontuação: <strong>" + pontos + "</strong> → " + decisao + " | R$ " + valor.toFixed(2);
+      hist.prepend(item);
+    }
+
+    avaliar();
+  </script>
+</body>
+      </html>
+      
